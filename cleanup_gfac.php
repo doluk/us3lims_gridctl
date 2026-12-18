@@ -405,7 +405,7 @@ write_log( "$me: *messages.txt written" );
    $modelGUIDs = array();
    $mrecsIDs   = array();
    $rmodlGUIDs = array();
-
+    $stats = array();
    foreach ( $files as $file )
    {
       $split = explode( ";", $file );
@@ -417,6 +417,14 @@ write_log( "$me: *messages.txt written" );
          list( $other, $mc_iteration ) = explode( "=", $mc_iteration );
          list( $other, $variance     ) = explode( "=", $variance );
          list( $other, $meniscus     ) = explode( "=", $meniscus );
+         // REGEX EXTRACT HMETRIC DW KS EXCKURT if present and build a json to store in model table
+          $json_keys = array('HMETRIC', 'DW', 'KS', 'EXCKURT');
+
+          foreach ( $json_keys as $key ){
+              if (preg_match("/$key=(0-9+.?[0-9eE\-+]*)/", $file, $matches)){
+                  $stats[$key] = $matches[1];
+              }
+          }
       }
       else
          $fn = $file;
@@ -553,6 +561,18 @@ write_log( "$me:   mrecs file editGUID=$editGUID" );
          $description = $model_data[ 'description' ];
          $modelGUID   = $model_data[ 'modelGUID' ];
          $editGUID    = $model_data[ 'editGUID' ];
+         print_r($model_data['dataDescrip']);
+         // Extract from model dataDescrip          // REGEX EXTRACT HMETRIC DW KS EXCKURT if present and build a json to store in model table
+         $json_keys = array('HMETRIC', 'DW', 'KS', 'EXCKURT');
+         $stats = array();
+         foreach ( $json_keys as $key ){
+             if (array_key_exists($key, $stats) && preg_match("/$key=(0-9+.?[0-9eE\-+]*)/", $model_data[ 'dataDescrip' ], $matches)){
+                 $stats[$key] = $matches[1];
+             }
+             else{
+                 $stats[$key] = null;
+             }
+         }
 
          if ( $mc_iteration > 1 )
          {
@@ -563,7 +583,7 @@ write_log( "$me:   mrecs file editGUID=$editGUID" );
             $description = preg_replace( "/_mc[0-9]+/", $miter, $description );
 write_log( "$me:   MODELUpd: O:description=$description" );
          }
-
+        write_log( "$me:   MODELGUID=$modelGUID, stats=$stats " );
          $query = "INSERT INTO model SET "       .
                   "modelGUID='$modelGUID',"      .
                   "editedDataID="                .
@@ -572,7 +592,8 @@ write_log( "$me:   MODELUpd: O:description=$description" );
                   "MCIteration='$mc_iteration'," .
                   "meniscus='$meniscus'," .
                   "variance='$variance'," .
-                  "xml='" . mysqli_real_escape_string( $us3_link, $xml ) . "'";
+                  "xml='" . mysqli_real_escape_string( $us3_link, $xml ) . "'" .
+                  ",stats='" . mysqli_real_escape_string( $us3_link, json_encode($stats) ) . "'";
 
          $result = mysqli_query( $us3_link, $query );
 
